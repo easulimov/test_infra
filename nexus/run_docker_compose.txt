@@ -14,7 +14,7 @@ sudo chcon -Rt svirt_sandbox_file_t /opt/nexus-data/container/nexus
 # ============================================================
 
 # Перейти в каталог с docker-compose.yml
-cd /opt/nexus
+cd /opt/nexus-data
 
 # Проверить валидность и посмотреть итоговый конфиг
 docker compose config
