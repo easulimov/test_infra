@@ -5,6 +5,9 @@
 # Создать все каталоги для bind-mount данных
 sudo mkdir -p /opt/nexus-data/container/{postgres,initdb,nexus}
 
+# Дать права
+sudo chown -R 200:200 /opt/nexus-data/container/nexus
+
 # На хостах с SELinux — дать контейнеру Nexus доступ к /nexus-data:
 # (выполняется один раз после монтирования тома)
 sudo chcon -Rt svirt_sandbox_file_t /opt/nexus-data/container/nexus

@@ -41,7 +41,7 @@ services:
       NEXUS_DATASTORE_NEXUS_PASSWORD: nexuspassword
       # JVM-параметры под лимит 7G: heap 3G + direct 1G + Metaspace/стеки ≈ 4.5–5G,
       # остаётся запас на накладные расходы контейнера.
-      INSTALL4J_ADD_VM_PARAMS: -Xms2g -Xmx3g -XX:MaxDirectMemorySize=1g
+      INSTALL4J_ADD_VM_PARAMS: -Xms2g -Xmx3g -XX:MaxDirectMemorySize=1g -Djava.util.prefs.userRoot=${NEXUS_DATA}/javaprefs
     volumes:
       - /opt/nexus-data/container/nexus:/nexus-data
     networks:
