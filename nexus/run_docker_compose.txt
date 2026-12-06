@@ -1,0 +1,141 @@
+# ============================================================
+# ПОДГОТОВКА
+# ============================================================
+
+# Создать все каталоги для bind-mount данных
+sudo mkdir -p /opt/nexus-data/container/{postgres,initdb,nexus}
+
+# На хостах с SELinux — дать контейнеру Nexus доступ к /nexus-data:
+# (выполняется один раз после монтирования тома)
+sudo chcon -Rt svirt_sandbox_file_t /opt/nexus-data/container/nexus
+
+# ============================================================
+# ЗАПУСК DOCKER COMPOSE
+# ============================================================
+
+# Перейти в каталог с docker-compose.yml
+cd /opt/nexus
+
+# Проверить валидность и посмотреть итоговый конфиг
+docker compose config
+
+# Запустить все сервисы в фоне
+docker compose up -d
+
+# Пересоздать контейнеры (если правили compose-файл)
+docker compose up -d --force-recreate
+
+# ============================================================
+# ПРОВЕРКА СТАТУСОВ
+# ============================================================
+
+# Статус контейнеров стека
+docker compose ps
+
+# Статус с учётом остановленных
+docker compose ps -a
+
+# Потребление ресурсов (Ctrl+C для выхода)
+docker stats
+
+# Потребление только для контейнеров стека (снимок без "стриминга")
+docker stats --no-stream nexus-db nexus-service
+
+# Статус конкретного контейнера
+docker inspect --format='{{.State.Status}}' nexus-service
+docker inspect --format='{{.State.Health.Status}}' nexus-service
+
+# Healthcheck БД (healthy / unhealthy / starting)
+docker inspect --format='{{.State.Health.Status}}' nexus-db
+
+# ============================================================
+# ПРОСМОТР ЛОГОВ
+# ============================================================
+
+# Все логи (Ctrl+C для выхода)
+docker compose logs
+
+# Следить за всеми логами в реальном времени
+docker compose logs -f
+
+# Последние 100 строк
+docker compose logs --tail=100
+
+# Только Nexus в реальном времени
+docker compose logs -f nexus
+
+# Только БД в реальном времени
+docker compose logs -f db
+
+# С метками времени
+docker compose logs -f -t nexus
+
+# За последние 30 минут
+docker compose logs --since 30m nexus
+
+# За конкретный период
+docker compose logs --since "2026-12-06T10:00:00" --until "2026-12-06T12:00:00" nexus
+
+# Сохранить логи в файл
+docker compose logs nexus > /tmp/nexus.log 2>&1
+
+# ============================================================
+# ОСТАНОВКА И УДАЛЕНИЕ
+# ============================================================
+
+# Остановить (контейнеры и данные сохраняются)
+docker compose stop
+
+# Запустить ранее остановленные
+docker compose start
+
+# Перезапустить всё
+docker compose restart
+
+# Перезапустить только Nexus
+docker compose restart nexus
+
+# Остановить и удалить контейнеры и сеть
+# ВНИМАНИЕ: bind-mount данные в /opt/nexus-data/container/* при этом НЕ удаляются
+docker compose down
+
+# Дополнительно удалить образы, использованные сервисами
+docker compose down --rmi all
+
+# Удалить bind-mount данные можно ТОЛЬКО вручную (осторожно — необратимо):
+# sudo rm -rf /opt/nexus-data/container/nexus /opt/nexus-data/container/postgres
+
+# Удалить "висячие" (неиспользуемые) образы
+docker image prune -f
+
+# ============================================================
+# ДИАГНОСТИКА
+# ============================================================
+
+# Зайти внутрь контейнера Nexus (shell)
+docker compose exec nexus /bin/bash
+
+# Зайти в PostgreSQL (psql под пользователем nexus)
+docker compose exec db psql -U nexus -d nexus
+
+# Проверить доступность Nexus изнутри контейнера nexus
+# (работает, если в образе есть curl — по условию healthcheck предполагаем, что есть)
+docker compose exec nexus curl -f http://localhost:8081/service/rest/v1/status
+
+# Альтернатива с хоста — не требует curl в образе
+curl -f http://localhost:8081/service/rest/v1/status
+
+# Проверить наличие curl в образе Nexus
+docker compose exec nexus which curl
+
+# Логи Docker daemon (если контейнер не стартует)
+sudo journalctl -u docker.service -n 100 --no-pager
+
+# Проверить, что порты не заняты на хосте
+sudo ss -tlnp | grep 8081
+sudo ss -tlnp | grep 443
+
+# Если что-то пошло не так — пересоздать с чистого листа
+# (данные в bind-mount сохранятся, но контейнеры и сеть будут пересозданы)
+docker compose down
+docker compose up -d

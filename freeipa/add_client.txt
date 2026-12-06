@@ -1,0 +1,29 @@
+# На клиенте
+sudo dnf install -y ipa-client
+
+# Укажите FreeIPA в качестве основного DNS через NetworkManager
+nmcli connection show --active
+
+
+# (Обычно оно называется ens18, eth0 или enp0s3 — подставьте ваше имя вместо <ИМЯ_ПОДКЛЮЧЕНИЯ> в команды ниже).
+# NAME     UUID                                  TYPE      DEVICE
+# ens18    25425589-1708-3e79-8727-ed4ad5b622dc  ethernet  ens18
+# lo       bec0048f-b4ed-4162-9082-563cca563bbf  loopback  lo
+# docker0  6c52a374-88a5-4130-9f9b-449586c7664d  bridge    docker0
+
+
+# Замените DNS-серверы на IP вашего FreeIPA и отключите получение DNS от DHCP-сервера (роутера), чтобы он не перезаписывал настройки:
+sudo nmcli con mod "ens18" ipv4.dns "192.168.8.80"
+
+# Опция ipv4.ignore-auto-dns указывает NetworkManager, нужно ли игнорировать DNS-серверы, которые автоматически присылает ваш DHCP-сервер (обычно это ваш роутер или гипервизор)
+# Она работает только в том случае, если IP-адрес хост получает по DHCP (ipv4.method auto).
+sudo nmcli con mod "ens18" ipv4.ignore-auto-dns yes
+sudo nmcli con up "ens18"
+
+# Убедитесь, что dig теперь находит SRV-записи Kerberos через 192.168.8.80
+# В ответе должна появиться строка с freeipa01.sea.local. и SERVER: 192.168.8.80#53.
+dig -t SRV _kerberos._udp.sea.local
+
+# Подключение
+# Запустите ввод в домен с автообнаружением
+sudo ipa-client-install --enable-dns-updates --mkhomedir

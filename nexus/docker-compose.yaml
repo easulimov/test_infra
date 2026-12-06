@@ -1,0 +1,70 @@
+services:
+  db:
+    image: docker.io/library/postgres:15.19-alpine
+    container_name: nexus-db
+    command: postgres -c max_connections=200
+    environment:
+      POSTGRES_DB: nexus
+      POSTGRES_USER: nexus
+      POSTGRES_PASSWORD: nexuspassword
+    volumes:
+      - /opt/nexus-data/container/postgres:/var/lib/postgresql/data
+      - /opt/nexus-data/container/initdb:/docker-entrypoint-initdb.d
+    networks:
+      - nexus-network
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '2.0'
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexus -d nexus"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+
+  nexus:
+    image: docker.io/sonatype/nexus3:3.98.3
+    container_name: nexus-service
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NEXUS_DATASTORE_NEXUS_JDBCURL: jdbc:postgresql://db:5432/nexus
+      NEXUS_DATASTORE_NEXUS_USERNAME: nexus
+      NEXUS_DATASTORE_NEXUS_PASSWORD: nexuspassword
+      # JVM-параметры под лимит 7G: heap 3G + direct 1G + Metaspace/стеки ≈ 4.5–5G,
+      # остаётся запас на накладные расходы контейнера.
+      INSTALL4J_ADD_VM_PARAMS: -Xms2g -Xmx3g -XX:MaxDirectMemorySize=1g
+    volumes:
+      - /opt/nexus-data/container/nexus:/nexus-data
+    networks:
+      - nexus-network
+    ports:
+      - "8081:8081"
+    deploy:
+      resources:
+        limits:
+          memory: 7G
+          cpus: '4.0'
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/service/rest/v1/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+    restart: unless-stopped
+
+networks:
+  nexus-network:
+    driver: bridge
